@@ -12,6 +12,12 @@ class Oido:
     def __init__(self):
         self.modelo = WhisperModel(str(config.WHISPER), device="cpu", compute_type="int8", cpu_threads=4)
 
+    def probar(self):
+        frecuencia = int(sd.query_devices(kind="input")["default_samplerate"])
+        audio = sd.rec(int(frecuencia * 0.5), samplerate=frecuencia, channels=1, dtype="float32")
+        sd.wait()
+        return float(np.abs(audio).max())
+
     def grabar(self, nivel=None):
         frecuencia = int(sd.query_devices(kind="input")["default_samplerate"])
         bloque = frecuencia // 10

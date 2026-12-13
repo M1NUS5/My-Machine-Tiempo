@@ -6,14 +6,35 @@ from PIL import Image
 
 import config
 
+SIN_PERMISO = {
+    "Darwin": (
+        "No pude abrir la cámara. Dale permiso en: Ajustes del Sistema → Privacidad y seguridad → Cámara "
+        "→ activa «Visual Studio Code» (o «Terminal»), cierra y vuelve a abrir VS Code, y corre otra vez la app."
+    ),
+}
+
+
+def abrir_camara(espera=30):
+    fin = time.monotonic() + espera
+    aviso = False
+    while True:
+        captura = cv2.VideoCapture(config.CAMARA)
+        if captura.isOpened():
+            captura.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+            captura.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+            return captura
+        captura.release()
+        if time.monotonic() > fin:
+            raise RuntimeError(SIN_PERMISO.get(config.SISTEMA, f"No encontré la cámara número {config.CAMARA}."))
+        if not aviso:
+            print("📷 Esperando la cámara... Si macOS pregunta, dale «Permitir».", flush=True)
+            aviso = True
+        time.sleep(1)
+
 
 class Camara:
     def __init__(self):
-        self.captura = cv2.VideoCapture(config.CAMARA)
-        self.captura.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-        self.captura.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-        if not self.captura.isOpened():
-            raise RuntimeError("No encontré la cámara")
+        self.captura = abrir_camara()
         self.detector = cv2.FaceDetectorYN.create(
             str(config.MODELOS / "face_detection_yunet_2023mar.onnx"), "", (320, 320), 0.7
         )

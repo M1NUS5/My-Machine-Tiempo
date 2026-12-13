@@ -78,6 +78,11 @@ class Maquina:
             self.voz.preparar(SALUDO, REPETIR, NO_ENTENDI, NO_TE_VEO, VIAJE, SIN_CARA, TRABADA, GENERO, *[p for _, p in CUENTA])
             e.cambiar("preparando", "Máquina del tiempo", "Cargando el oído...")
             self.oido = Oido()
+            if self.oido.probar() == 0.0:
+                print(
+                    "🎤 El micrófono no manda sonido. Dale permiso en Ajustes del Sistema → Privacidad y seguridad "
+                    "→ Micrófono → «Visual Studio Code» (o «Terminal») y vuelve a abrir la app."
+                )
             e.cambiar("preparando", "Máquina del tiempo", "Encendiendo el motor del tiempo...")
             inicio = time.monotonic()
             self.generador = crear()
