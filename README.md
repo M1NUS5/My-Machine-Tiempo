@@ -25,17 +25,42 @@ Botón → la máquina pregunta (voz Piper) → el niño responde (Whisper)
 | `probar_generador.py` | Prueba solo el generador con una foto |
 | `descargar_modelos.py` | Descarga los modelos |
 
-## Instalar (Mac o PC)
+## Instalar en Mac
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-pip install --no-build-isolation insightface==2.1
 python descargar_modelos.py ligero
 ```
 
-Para el motor de calidad (PC con NVIDIA): `python descargar_modelos.py calidad`.
+## Instalar en Windows
+
+1. Instala [Python 3.12](https://www.python.org/downloads/) y marca la casilla **Add python.exe to PATH**.
+2. Clona el repositorio en una carpeta corta, **sin acentos ni espacios**, por ejemplo `C:\MaquinaTiempo`. Con acentos (como `Estadías`) algunas librerías no abren los modelos.
+
+   ```bat
+   git clone https://github.com/M1NUS5/My-Machine-Tiempo.git C:\MaquinaTiempo
+   ```
+
+3. Doble clic en `instalar_windows.bat`. Crea el entorno, instala PyTorch con CUDA si hay tarjeta NVIDIA (o para procesador si no hay) y descarga los modelos. Al final dice qué tarjeta y qué motor va a usar.
+4. Para usarlo:
+
+   ```bat
+   cd C:\MaquinaTiempo
+   .venv\Scripts\activate
+   python app.py
+   ```
+
+Si algo falla, copia todo el texto de la ventana y compártelo con el equipo.
+
+| Computadora | Motor | Tiempo por imagen |
+|---|---|---|
+| NVIDIA con 12 GB o más | Calidad (SDXL + InstantID) | segundos |
+| NVIDIA con menos de 12 GB | Ligero | segundos |
+| Sin NVIDIA (Intel/AMD) | Ligero en el procesador | varios minutos (aprox.) |
+
+Para elegir el motor a mano: `MOTOR = "ligero"` o `MOTOR = "calidad"` en `config.py`.
 
 ## Usar
 
@@ -45,6 +70,7 @@ python app.py
 
 - **Barra espaciadora** = botón. **Esc** = salir.
 - La primera vez macOS pide permiso de cámara y micrófono para la terminal.
+- En Windows, si no ve la cámara o el micrófono: Configuración → Privacidad y seguridad → Cámara / Micrófono → activar **Permitir que las aplicaciones de escritorio accedan**. Cierra Zoom, Teams o cualquier programa que esté usando la cámara.
 
 Probar solo el generador con una foto:
 
@@ -58,7 +84,7 @@ Las imágenes quedan en `pruebas/`.
 
 La Raspberry no puede generar las imágenes. Ella maneja el espejo (cámara, micrófono, botón, pantalla) y le pide la imagen a una computadora en la misma red:
 
-1. En la computadora: `python servidor.py`. Al arrancar muestra la dirección que hay que copiar.
+1. En la computadora: `python servidor.py`. Al arrancar muestra la dirección que hay que copiar. En Windows, cuando el Firewall pregunte, permite el acceso en **redes privadas**.
 2. En la Raspberry: `pip install -r requirements_pi.txt`, `python descargar_modelos.py pi`, poner `SERVIDOR` en `config.py` y correr `python app.py`.
 
 ## Privacidad

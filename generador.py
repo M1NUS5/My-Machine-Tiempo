@@ -21,8 +21,16 @@ def elegir_dispositivo():
     return "cpu"
 
 
+def memoria_grafica():
+    import torch
+
+    if not torch.cuda.is_available():
+        return 0.0
+    return torch.cuda.get_device_properties(0).total_memory / 1024**3
+
+
 def rebanar_atencion(unet, dispositivo):
-    if dispositivo != "mps" or not config.REBANADAS:
+    if dispositivo == "cuda" or not config.REBANADAS:
         return
     from diffusers.models.attention_processor import SlicedAttnProcessor
 
@@ -69,7 +77,7 @@ class GeneradorRemoto:
 def motor_elegido():
     if config.MOTOR != "auto":
         return config.MOTOR
-    return "calidad" if elegir_dispositivo() == "cuda" else "ligero"
+    return "calidad" if memoria_grafica() >= config.VRAM_CALIDAD else "ligero"
 
 
 def crear_local(motor=None):

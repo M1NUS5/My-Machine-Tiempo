@@ -10,7 +10,7 @@ from transformers import CLIPVisionModelWithProjection
 
 import config
 import profesiones
-from generador import SinCara, elegir_dispositivo, liberar, rebanar_atencion
+from generador import SinCara, elegir_dispositivo, liberar, memoria_grafica, rebanar_atencion
 
 
 class GeneradorLigero:
@@ -52,7 +52,10 @@ class GeneradorLigero:
             self.pipe.unload_lora_weights()
         self.pipe.set_ip_adapter_scale(config.FUERZA_CARA_LIGERO)
         rebanar_atencion(self.pipe.unet, self.dispositivo)
-        self.pipe.to(self.dispositivo)
+        if self.dispositivo == "cuda" and memoria_grafica() < config.VRAM_MINIMA:
+            self.pipe.enable_model_cpu_offload()
+        else:
+            self.pipe.to(self.dispositivo)
         self.pipe.set_progress_bar_config(disable=True)
         self.proyeccion = self.pipe.unet.encoder_hid_proj.image_projection_layers[0]
         self.proyeccion.shortcut = True

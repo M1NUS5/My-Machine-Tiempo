@@ -14,7 +14,7 @@ SISTEMA = platform.system()
 ES_PI = _es_raspberry()
 
 PANTALLA_COMPLETA = ES_PI
-VENTANA = (540, 960)
+VENTANA = None
 MOSTRAR_CAMARA = not ES_PI
 
 CAMARA = 0
@@ -39,6 +39,8 @@ EDAD = 30
 SEMILLA = None
 CALENTAR = True
 REBANADAS = 2
+VRAM_CALIDAD = 12
+VRAM_MINIMA = 7
 
 MODELO_LIGERO = MODELOS / "realistic-vision-v6"
 PASOS_LIGERO = 20

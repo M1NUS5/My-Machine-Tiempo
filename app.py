@@ -31,6 +31,25 @@ TRABADA = "Uy, la máquina se trabó. Presiona el botón para intentarlo otra ve
 GENERO = "Una pregunta más: ¿eres niño o niña?"
 CUENTA = [(3, "tres"), (2, "dos"), (1, "uno")]
 
+MICROFONO = {
+    "Darwin": (
+        "🎤 El micrófono no manda sonido. Dale permiso en Ajustes del Sistema → Privacidad y seguridad "
+        "→ Micrófono → «Visual Studio Code» (o «Terminal») y vuelve a abrir la app."
+    ),
+    "Windows": (
+        "🎤 El micrófono no manda sonido. Revisa en Configuración → Privacidad y seguridad → Micrófono "
+        "→ «Permitir que las apps de escritorio accedan al micrófono», y que sea el micrófono predeterminado."
+    ),
+}
+
+
+def tamano_ventana():
+    if config.VENTANA:
+        return config.VENTANA
+    pantalla = pygame.display.Info()
+    alto = int(pantalla.current_h * 0.85)
+    return int(alto * 9 / 16), alto
+
 
 class Estado:
     def __init__(self):
@@ -79,10 +98,7 @@ class Maquina:
             e.cambiar("preparando", "Máquina del tiempo", "Cargando el oído...")
             self.oido = Oido()
             if self.oido.probar() == 0.0:
-                print(
-                    "🎤 El micrófono no manda sonido. Dale permiso en Ajustes del Sistema → Privacidad y seguridad "
-                    "→ Micrófono → «Visual Studio Code» (o «Terminal») y vuelve a abrir la app."
-                )
+                print(MICROFONO.get(config.SISTEMA, "🎤 El micrófono no manda sonido: revisa que esté conectado."))
             e.cambiar("preparando", "Máquina del tiempo", "Encendiendo el motor del tiempo...")
             inicio = time.monotonic()
             self.generador = crear()
@@ -220,13 +236,20 @@ class Maquina:
 
 class Pantalla:
     def __init__(self):
+        if config.SISTEMA == "Windows":
+            try:
+                import ctypes
+
+                ctypes.windll.shcore.SetProcessDpiAwareness(1)
+            except Exception:
+                pass
         pygame.display.init()
         pygame.font.init()
         if config.PANTALLA_COMPLETA:
             self.ventana = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
             pygame.mouse.set_visible(False)
         else:
-            self.ventana = pygame.display.set_mode(config.VENTANA)
+            self.ventana = pygame.display.set_mode(tamano_ventana())
         pygame.display.set_caption("Máquina del tiempo")
         self.ancho, self.alto = self.ventana.get_size()
         self.base = min(self.ancho, self.alto)
