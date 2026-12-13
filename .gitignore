@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+modelos/
+terceros/
+pruebas/
+*.jpg
+*.png
+*.wav
+.DS_Store

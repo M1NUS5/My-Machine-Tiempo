@@ -1,0 +1,67 @@
+import platform
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent
+MODELOS = RAIZ / "modelos"
+
+
+def _es_raspberry():
+    modelo = Path("/proc/device-tree/model")
+    return modelo.exists() and "Raspberry" in modelo.read_text(errors="ignore")
+
+
+SISTEMA = platform.system()
+ES_PI = _es_raspberry()
+
+PANTALLA_COMPLETA = ES_PI
+VENTANA = (540, 960)
+MOSTRAR_CAMARA = not ES_PI
+
+CAMARA = 0
+ESPEJO = True
+CARA_MINIMA = 80
+
+VOZ = MODELOS / "es_MX-claude-high.onnx"
+RAPIDEZ_VOZ = 1.0
+
+WHISPER = MODELOS / "whisper-small"
+ESCUCHA_MAX = 6.0
+SILENCIO_FIN = 1.2
+UMBRAL_VOZ = 0.02
+INTENTOS = 2
+
+GENERADOR = "remoto" if ES_PI else "local"
+SERVIDOR = "http://192.168.1.100:8765"
+PUERTO = 8765
+
+MOTOR = "auto"
+EDAD = 30
+SEMILLA = None
+CALENTAR = True
+REBANADAS = 2
+
+MODELO_LIGERO = MODELOS / "realistic-vision-v6"
+PASOS_LIGERO = 20
+GUIA_LIGERO = 4.5
+ANCHO_LIGERO = 512
+ALTO_LIGERO = 704
+FUERZA_CARA_LIGERO = 0.7
+PARECIDO_LIGERO = 1.0
+LORA_LIGERO = 0.6
+
+MODELO_CALIDAD = MODELOS / "realvisxl-lightning"
+PASOS_CALIDAD = 6
+GUIA_CALIDAD = 1.5
+ANCHO_CALIDAD = 832
+ALTO_CALIDAD = 1216
+FUERZA_CARA_CALIDAD = 0.6
+FUERZA_POSE_CALIDAD = 0.45
+TAMANO_CARA = 0.14
+ALTURA_CARA = 0.33
+
+TIEMPO_RESULTADO = 30
+GUARDAR = False
+CARPETA_GUARDADO = RAIZ / "pruebas"
+
+PIN_BOTON = 17
+PIN_LED = 27
