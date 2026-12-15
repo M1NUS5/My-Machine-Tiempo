@@ -81,7 +81,12 @@ def motor_elegido():
 
 
 def crear_local(motor=None):
-    if (motor or motor_elegido()) == "calidad":
+    motor = motor or motor_elegido()
+    if motor == "disfraz":
+        from generador_disfraz import GeneradorDisfraz
+
+        return GeneradorDisfraz()
+    if motor == "calidad":
         from generador_calidad import GeneradorCalidad
 
         return GeneradorCalidad()

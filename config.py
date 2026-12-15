@@ -34,7 +34,7 @@ GENERADOR = "remoto" if ES_PI else "local"
 SERVIDOR = "http://192.168.1.100:8765"
 PUERTO = 8765
 
-MOTOR = "auto"
+MOTOR = "disfraz"
 EDAD = 30
 SEMILLA = None
 CALENTAR = True
@@ -60,6 +60,12 @@ FUERZA_CARA_CALIDAD = 0.6
 FUERZA_POSE_CALIDAD = 0.45
 TAMANO_CARA = 0.14
 ALTURA_CARA = 0.33
+
+OPCIONES = ["bombero", "doctor", "astronauta", "policía", "chef"]
+PLANTILLAS = RAIZ / "plantillas"
+MEJORAR_CARA = True
+MEZCLA_MEJORA = 0.8
+VIAJE_MINIMO = 4.0
 
 TIEMPO_RESULTADO = 30
 GUARDAR = False

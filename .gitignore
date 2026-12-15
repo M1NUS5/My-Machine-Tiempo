@@ -3,7 +3,10 @@ __pycache__/
 modelos/
 terceros/
 pruebas/
+plantillas/candidatas/
 *.jpg
+!plantillas/*.jpg
 *.png
 *.wav
 .DS_Store
+*.zip

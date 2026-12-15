@@ -287,10 +287,12 @@ _PATRONES = [
 ]
 
 
-def reconocer(texto):
+def reconocer(texto, permitidas=None):
     limpio = normalizar(texto)
     mejor = None
     for patron, profesion, genero, largo in _PATRONES:
+        if permitidas and not any(profesion is p for p in permitidas):
+            continue
         hallazgo = patron.search(limpio)
         if hallazgo and (mejor is None or (hallazgo.start(), -largo) < (mejor[0], -mejor[1])):
             mejor = (hallazgo.start(), largo, profesion, genero)
@@ -317,6 +319,24 @@ def buscar(clave):
 
 def nombre(profesion, genero):
     return profesion["nombre"][1 if genero == "f" else 0]
+
+
+def alternados(lista):
+    return [nombre(profesion, "f" if numero % 2 else "m") for numero, profesion in enumerate(lista)]
+
+
+def enumerar(nombres):
+    return nombres[0] if len(nombres) == 1 else f"{', '.join(nombres[:-1])} o {nombres[-1]}"
+
+
+def pista(lista):
+    return " ".join(f"Quiero ser {texto}." for texto in alternados(lista))
+
+
+def rotulo(profesion):
+    masculino, femenino = profesion["nombre"]
+    texto = masculino if masculino == femenino else f"{masculino} / {femenino}"
+    return texto[0].upper() + texto[1:]
 
 
 def prompt(profesion, genero, edad):

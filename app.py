@@ -31,6 +31,14 @@ TRABADA = "Uy, la máquina se trabó. Presiona el botón para intentarlo otra ve
 GENERO = "Una pregunta más: ¿eres niño o niña?"
 CUENTA = [(3, "tres"), (2, "dos"), (1, "uno")]
 
+OPCIONES = [p for p in map(profesiones.buscar, config.OPCIONES or []) if p]
+if OPCIONES:
+    LISTA = profesiones.enumerar(profesiones.alternados(OPCIONES))
+    SALUDO = f"¡Hola! Soy la máquina del tiempo. ¿Qué quieres ser de grande? Puedes ser {LISTA}."
+    REPETIR = f"No te entendí bien. ¿Qué quieres ser? Puedes ser {LISTA}."
+PISTA = profesiones.pista(OPCIONES) if OPCIONES else None
+NO_LA_TENGO = f"¡Esa todavía no la tengo! Escoge una: {LISTA}." if OPCIONES else REPETIR
+
 MICROFONO = {
     "Darwin": (
         "🎤 El micrófono no manda sonido. Dale permiso en Ajustes del Sistema → Privacidad y seguridad "
@@ -59,6 +67,7 @@ class Estado:
         self.texto = "Encendiendo..."
         self.cuenta = None
         self.progreso = None
+        self.lista = False
         self.imagen = None
         self.inicio = time.monotonic()
         self.nivel = 0.0
@@ -71,6 +80,7 @@ class Estado:
             self.texto = texto
             self.cuenta = None
             self.progreso = None
+            self.lista = False
             self.inicio = time.monotonic()
             for nombre, valor in otros.items():
                 setattr(self, nombre, valor)
@@ -87,6 +97,7 @@ class Maquina:
         self.camara = camara
         self.listo = False
         self.ocupada = False
+        self.eleccion = None
         threading.Thread(target=self._preparar, daemon=True).start()
 
     def _preparar(self):
@@ -94,7 +105,7 @@ class Maquina:
         try:
             e.cambiar("preparando", "Máquina del tiempo", "Cargando la voz...")
             self.voz = Voz()
-            self.voz.preparar(SALUDO, REPETIR, NO_ENTENDI, NO_TE_VEO, VIAJE, SIN_CARA, TRABADA, GENERO, *[p for _, p in CUENTA])
+            self.voz.preparar(SALUDO, REPETIR, NO_LA_TENGO, NO_ENTENDI, NO_TE_VEO, VIAJE, SIN_CARA, TRABADA, GENERO, *[p for _, p in CUENTA])
             e.cambiar("preparando", "Máquina del tiempo", "Cargando el oído...")
             self.oido = Oido()
             if self.oido.probar() == 0.0:
@@ -116,12 +127,17 @@ class Maquina:
         self.boton.luz("encendido")
         self.estado.cambiar("espera", "Máquina del tiempo", "Presiona el botón para viajar al futuro", imagen=None)
 
-    def boton_presionado(self):
-        if not self.listo or self.ocupada:
+    def boton_presionado(self, eleccion=None):
+        if not self.listo:
             return
-        if self.estado.fase == "resultado":
+        if self.ocupada:
+            if eleccion is not None and self.estado.lista:
+                self.eleccion = eleccion
+            return
+        if self.estado.fase == "resultado" and eleccion is None:
             self.esperar()
             return
+        self.eleccion = eleccion
         self.ocupada = True
         threading.Thread(target=self._sesion, daemon=True).start()
 
@@ -138,6 +154,7 @@ class Maquina:
             self.estado.cambiar("error", "¡Uy!", "La máquina se trabó")
             self.voz.decir(TRABADA)
         finally:
+            self.eleccion = None
             self.ocupada = False
             if self.estado.fase != "resultado":
                 self.esperar()
@@ -145,36 +162,49 @@ class Maquina:
     def _escuchar(self):
         e, v = self.estado, self.voz
         for intento in range(config.INTENTOS + 1):
-            e.cambiar("escuchando", "Te escucho...", "Di: «quiero ser...»")
+            if self.eleccion is not None:
+                return self.eleccion, None
+            e.cambiar("escuchando", "Te escucho...", "Di: «quiero ser...»", lista=bool(OPCIONES))
+            self.boton.luz("parpadeo")
+            v.tono()
+            audio = self.oido.grabar(lambda nivel: setattr(e, "nivel", nivel), lambda: self.eleccion is not None)
+            self.boton.luz("apagado")
+            if self.eleccion is not None:
+                return self.eleccion, None
+            e.cambiar("pensando", "Mmm...")
+            texto = self.oido.transcribir(audio, PISTA)
+            profesion, genero = profesiones.reconocer(texto, OPCIONES)
+            print(f"🗣️  «{texto}» → {profesion['nombre'][0] if profesion else '¿?'}")
+            if profesion:
+                return profesion, genero
+            if self.eleccion is not None:
+                return self.eleccion, None
+            if intento < config.INTENTOS:
+                if OPCIONES and profesiones.reconocer(texto)[0]:
+                    e.cambiar("pregunta", "¡Esa no la tengo!", "Escoge una de estas:", lista=True)
+                    v.decir(NO_LA_TENGO)
+                else:
+                    e.cambiar("pregunta", "No te entendí", "¿Qué quieres ser de grande?", lista=bool(OPCIONES))
+                    v.decir(REPETIR)
+        return None, None
+
+    def _preguntar_genero(self):
+        e, v = self.estado, self.voz
+        for _ in range(2):
+            e.cambiar("pregunta", "Una pregunta más", "¿Eres niño o niña?")
+            v.decir(GENERO)
+            e.cambiar("escuchando", "Te escucho...", "Di: «niño» o «niña»")
             self.boton.luz("parpadeo")
             v.tono()
             audio = self.oido.grabar(lambda nivel: setattr(e, "nivel", nivel))
             self.boton.luz("apagado")
             e.cambiar("pensando", "Mmm...")
-            texto = self.oido.transcribir(audio)
-            profesion, genero = profesiones.reconocer(texto)
-            print(f"🗣️  «{texto}» → {profesion['nombre'][0] if profesion else '¿?'}")
-            if profesion:
-                return profesion, genero
-            if intento < config.INTENTOS:
-                e.cambiar("pregunta", "No te entendí", "¿Qué quieres ser de grande?")
-                v.decir(REPETIR)
-        return None, None
-
-    def _preguntar_genero(self):
-        e, v = self.estado, self.voz
-        e.cambiar("pregunta", "Una pregunta más", "¿Eres niño o niña?")
-        v.decir(GENERO)
-        e.cambiar("escuchando", "Te escucho...", "Di: «niño» o «niña»")
-        self.boton.luz("parpadeo")
-        v.tono()
-        audio = self.oido.grabar(lambda nivel: setattr(e, "nivel", nivel))
-        self.boton.luz("apagado")
-        e.cambiar("pensando", "Mmm...")
-        texto = self.oido.transcribir(audio, profesiones.PISTA_GENERO)
-        genero = profesiones.genero_de(texto)
-        print(f"🗣️  «{texto}» → {genero or '¿?'}")
-        return genero
+            texto = self.oido.transcribir(audio, profesiones.PISTA_GENERO)
+            genero = profesiones.genero_de(texto)
+            print(f"🗣️  «{texto}» → {genero or '¿?'}")
+            if genero:
+                return genero
+        return None
 
     def _tomar_foto(self):
         e, v = self.estado, self.voz
@@ -196,9 +226,12 @@ class Maquina:
 
     def _viaje(self):
         e, v = self.estado, self.voz
-        e.cambiar("pregunta", "¡Hola!", "¿Qué quieres ser de grande?")
-        v.decir(SALUDO)
-        profesion, genero = self._escuchar()
+        if self.eleccion is not None:
+            profesion, genero = self.eleccion, None
+        else:
+            e.cambiar("pregunta", "¡Hola!", "¿Qué quieres ser de grande?", lista=bool(OPCIONES))
+            v.decir(SALUDO)
+            profesion, genero = self._escuchar()
         if profesion is None:
             e.cambiar("error", "No te entendí", "Presiona el botón para intentarlo otra vez")
             v.decir(NO_ENTENDI)
@@ -223,6 +256,7 @@ class Maquina:
             v.decir(SIN_CARA)
             return
         print(f"⏱️  Imagen en {time.monotonic() - inicio:.1f} s")
+        time.sleep(max(0.0, config.VIAJE_MINIMO - (time.monotonic() - inicio)))
         nombre = profesiones.nombre(profesion, genero)
         if config.GUARDAR:
             config.CARPETA_GUARDADO.mkdir(exist_ok=True)
@@ -257,6 +291,7 @@ class Pantalla:
             "titulo": pygame.font.Font(None, int(self.base * 0.13)),
             "texto": pygame.font.Font(None, int(self.base * 0.085)),
             "chica": pygame.font.Font(None, int(self.base * 0.055)),
+            "opcion": pygame.font.Font(None, int(self.base * 0.07)),
             "cuenta": pygame.font.Font(None, int(self.base * 0.75)),
         }
         self.guardada = (None, None)
@@ -327,6 +362,13 @@ class Pantalla:
         self.ventana.blit(superficie, destino)
         pygame.draw.rect(self.ventana, DORADO, destino, 2)
 
+    def opciones(self, arriba):
+        letra = self.fuentes["opcion"]
+        alto = letra.get_linesize() * 1.25
+        for numero, profesion in enumerate(OPCIONES, 1):
+            superficie = letra.render(f"{numero}   {profesiones.rotulo(profesion)}", True, BLANCO)
+            self.ventana.blit(superficie, superficie.get_rect(midtop=(self.ancho / 2, arriba + (numero - 1) * alto)))
+
     def superficie(self, imagen):
         if self.guardada[0] is not imagen:
             self.guardada = (imagen, pygame.image.frombuffer(imagen.tobytes(), imagen.size, "RGB"))
@@ -354,8 +396,11 @@ class Pantalla:
             alfa = 255 if fase == "preparando" else int(160 + 95 * math.sin(t * 3))
             self.escribir(datos["texto"], "texto", BLANCO, self.alto * 0.78, alfa)
         elif fase in ("pregunta", "entendi", "error"):
-            self.escribir(datos["titulo"], "titulo", ROJO if fase == "error" else DORADO, self.alto * 0.3)
-            self.escribir(datos["texto"], "texto", CIAN, self.alto * 0.48)
+            arriba = 0.22 if datos["lista"] else 0.3
+            self.escribir(datos["titulo"], "titulo", ROJO if fase == "error" else DORADO, self.alto * arriba)
+            self.escribir(datos["texto"], "texto", CIAN, self.alto * (arriba + 0.15))
+            if datos["lista"]:
+                self.opciones(self.alto * 0.48)
         elif fase == "escuchando":
             fuerza = min(1.0, datos["nivel"] * 10)
             for anillo in range(3):
@@ -364,6 +409,8 @@ class Pantalla:
             pygame.draw.circle(self.ventana, DORADO, (centro[0], int(self.alto * 0.42)), int(self.base * 0.07))
             self.escribir(datos["titulo"], "titulo", DORADO, self.alto * 0.2)
             self.escribir(datos["texto"], "texto", BLANCO, self.alto * 0.66)
+            if datos["lista"]:
+                self.opciones(self.alto * 0.72)
         elif fase == "pensando":
             for punto in range(3):
                 brillo = 0.5 + 0.5 * math.sin(t * 5 - punto * 0.8)
@@ -421,6 +468,8 @@ def main():
                 return
             if evento.type == pygame.KEYDOWN and evento.key in (pygame.K_SPACE, pygame.K_RETURN):
                 boton.presionar()
+            if evento.type == pygame.KEYDOWN and OPCIONES and evento.unicode in "123456789"[: len(OPCIONES)] and evento.unicode:
+                maquina.boton_presionado(OPCIONES[int(evento.unicode) - 1])
         if boton.tomar():
             maquina.boton_presionado()
         maquina.revisar()

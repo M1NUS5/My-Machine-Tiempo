@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Instalando la Maquina del tiempo
+title Instalando la Maquina del tiempo - modo disfraz
 
 where py >nul 2>nul
 if errorlevel 1 goto sinpython
@@ -27,36 +27,11 @@ call .venv\Scripts\activate.bat
 python -m pip install --upgrade pip
 if errorlevel 1 goto error
 
-where nvidia-smi >nul 2>nul
-if errorlevel 1 (
-  echo.
-  echo No hay tarjeta NVIDIA: se instala PyTorch para procesador. Las imagenes van a tardar varios minutos.
-  pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
-) else (
-  echo.
-  echo Tarjeta NVIDIA detectada: se instala PyTorch con CUDA.
-  pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132
-)
+pip install -r requirements_disfraz.txt
 if errorlevel 1 goto error
 
-pip install -r requirements.txt
+python descargar_modelos.py disfraz
 if errorlevel 1 goto error
-
-python descargar_modelos.py ligero
-if errorlevel 1 goto error
-
-python -c "import sys; from generador import motor_elegido; sys.exit(0 if motor_elegido() == 'calidad' else 1)"
-if not errorlevel 1 (
-  echo.
-  echo Tu tarjeta tiene memoria suficiente para el motor de calidad. Descargando sus modelos...
-  python descargar_modelos.py calidad
-  if errorlevel 1 goto error
-)
-
-echo.
-python -c "import torch; from generador import motor_elegido, memoria_grafica; g = torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'ninguna, se usa el procesador'; print('Tarjeta grafica:', g); print('Memoria grafica: %%.1f GB' %% memoria_grafica()); print('Motor de imagenes:', motor_elegido())"
-where nvidia-smi >nul 2>nul
-if not errorlevel 1 python -c "import sys, torch; sys.exit(0 if torch.cuda.is_available() else 1)" || echo AVISO: hay tarjeta NVIDIA pero PyTorch no la ve. Actualiza el driver de NVIDIA y vuelve a correr este instalador.
 
 echo.
 echo ============================================================

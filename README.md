@@ -21,9 +21,41 @@ Botón → la máquina pregunta (voz Piper) → el niño responde (Whisper)
 | `generador.py` | Elige el motor de imágenes o se conecta al servidor |
 | `generador_ligero.py` | Motor ligero: SD 1.5 + IP-Adapter FaceID (Mac, PC sin NVIDIA) |
 | `generador_calidad.py` | Motor de calidad: SDXL + InstantID (PC con NVIDIA de 12 GB o más) |
+| `generador_disfraz.py` | Modo disfraz: pone la cara del niño en una foto ya preparada (cualquier computadora) |
+| `crear_plantillas.py` | Crea las fotos de adultos para el modo disfraz (en la Mac) |
+| `plantillas/` | Las fotos de adultos del modo disfraz |
 | `servidor.py` | Corre el motor en otra computadora para que la Raspberry le pida las imágenes |
 | `probar_generador.py` | Prueba solo el generador con una foto |
 | `descargar_modelos.py` | Descarga los modelos |
+
+## Modo disfraz (rama `modo-disfraz`)
+
+Versión para computadoras sin tarjeta NVIDIA, como la Dell Inspiron 5559. En lugar de dibujar una imagen nueva, la máquina ya tiene fotos de adultos preparadas (las **plantillas**) y solo pone la cara del niño encima, como un disfraz.
+
+- El niño escoge entre 5 opciones: **bombero, doctor, astronauta, policía y chef**. La máquina las dice y las muestra en pantalla.
+- Si pide otra profesión, la máquina le dice que todavía no la tiene.
+- Las teclas **1 a 5** escogen la opción directo (sirve si hay mucho ruido).
+- Hay dos plantillas por profesión y por género (piel más clara y más morena). La máquina escoge la que más se parece al tono de piel del niño.
+- Tarda unos 3 s en la Mac. En la Dell calculo entre 10 y 15 s (sin medir).
+
+Cómo funciona: insightface encuentra la cara → **inswapper** pone la cara del niño sobre la del adulto → **GFPGAN** le devuelve nitidez a la cara.
+
+Los modelos de insightface (incluido inswapper) solo se permiten para uso no comercial. Para un proyecto escolar está bien.
+
+### Cambiar las opciones
+
+1. Edita `OPCIONES` en `config.py` (los nombres de `profesiones.py`).
+2. En la Mac, con los modelos del motor ligero y el filtro de seguridad (`python descargar_modelos.py ligero filtro`), crea candidatas:
+
+   ```bash
+   python crear_plantillas.py veterinario --cantidad=3
+   ```
+
+3. Revisa `plantillas/candidatas/` y copia las mejores a `plantillas/` con el nombre `profesion_ga.jpg`: `g` es `m` o `f` y `a` es la piel clara, `b` la morena. Por ejemplo, `veterinario_fb.jpg`.
+
+Que en la plantilla la cara se vea completa, de frente y sin nada encima (lentes, cubrebocas, visera).
+
+El filtro de seguridad descarta las imágenes con desnudez, pero revisa cada plantilla antes de usarla: la IA a veces pone ropa inapropiada (escotes, tops cortos) aunque se le pida que no.
 
 ## Instalar en Mac
 
@@ -43,7 +75,7 @@ python descargar_modelos.py ligero
    git clone https://github.com/M1NUS5/My-Machine-Tiempo.git C:\MaquinaTiempo
    ```
 
-3. Doble clic en `instalar_windows.bat`. Crea el entorno, instala PyTorch con CUDA si hay tarjeta NVIDIA (o para procesador si no hay) y descarga los modelos. Al final dice qué tarjeta y qué motor va a usar.
+3. Doble clic en `instalar_windows.bat`. En esta rama instala solo lo del modo disfraz (sin PyTorch) y descarga unos 1.5 GB de modelos.
 4. Para usarlo:
 
    ```bat
@@ -54,13 +86,7 @@ python descargar_modelos.py ligero
 
 Si algo falla, copia todo el texto de la ventana y compártelo con el equipo.
 
-| Computadora | Motor | Tiempo por imagen |
-|---|---|---|
-| NVIDIA con 12 GB o más | Calidad (SDXL + InstantID) | segundos |
-| NVIDIA con menos de 12 GB | Ligero | segundos |
-| Sin NVIDIA (Intel/AMD) | Ligero en el procesador | varios minutos (aprox.) |
-
-Para elegir el motor a mano: `MOTOR = "ligero"` o `MOTOR = "calidad"` en `config.py`.
+Para el espejo, pon `PANTALLA_COMPLETA = True` en `config.py`.
 
 ## Usar
 
