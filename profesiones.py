@@ -266,10 +266,9 @@ GENEROS = {
 }
 
 NEGATIVO = (
-    "child, kid, boy, girl, teenager, adolescent, baby face, childish face, round childish cheeks, "
-    "cartoon, anime, illustration, painting, drawing, 3d render, "
-    "deformed, disfigured, bad anatomy, extra fingers, blurry, low quality, lowres, watermark, text, logo, "
-    "nsfw, nude, revealing clothes"
+    "child, kid, boy, girl, teenager, baby face, childish face, round childish cheeks, cartoon, anime, "
+    "illustration, 3d render, deformed, bad anatomy, extra fingers, blurry, lowres, watermark, "
+    "nsfw, nude, topless, bare chest, cleavage, low-cut neckline, crop top, bare midriff, revealing clothes"
 )
 
 
@@ -342,7 +341,7 @@ def rotulo(profesion):
 def prompt(profesion, genero, edad):
     persona = {
         "m": f"adult man in his {edad}s, mature masculine face with light stubble",
-        "f": f"adult woman in her {edad}s, mature feminine face",
+        "f": f"adult woman in her {edad}s, mature feminine face, modestly dressed",
     }.get(genero, f"adult person in their {edad}s, mature face")
     return (
         f"photorealistic photograph of an {persona}, working as a {profesion['prompt']}, "

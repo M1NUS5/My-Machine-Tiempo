@@ -11,7 +11,7 @@ from PIL import Image
 
 import config
 import profesiones
-from generador import SinCara, elegir_dispositivo, liberar, rebanar_atencion
+from generador import Filtro, SinCara, con_filtro, elegir_dispositivo, liberar, rebanar_atencion
 from terceros.pipeline_instantid import IPAttnProcessor, StableDiffusionXLInstantIDPipeline, draw_kps
 
 
@@ -141,6 +141,7 @@ class GeneradorCalidad:
             use_karras_sigmas=True,
         )
         self.pipe.to(self.dispositivo)
+        self.filtro = Filtro(self.dispositivo)
         self.pipe.load_ip_adapter_instantid(config.MODELOS / "instantid" / "ip-adapter.bin")
         _atencion_rapida(self.pipe.unet)
         rebanar_atencion(self.pipe.unet, self.dispositivo)
@@ -207,6 +208,10 @@ class GeneradorCalidad:
         guia = draw_kps(Image.new("RGB", (config.ANCHO_CALIDAD, config.ALTO_CALIDAD)), puntos)
         semilla = config.SEMILLA if config.SEMILLA is not None else int(time.time())
         textos = self.textos[(profesion["nombre"][0], genero)]
-        imagen = self._dibujar(textos, cara.embedding, guia, config.PASOS_CALIDAD, semilla, progreso)
-        liberar(self.dispositivo)
+        try:
+            imagen = con_filtro(
+                self.filtro, lambda s: self._dibujar(textos, cara.embedding, guia, config.PASOS_CALIDAD, s, progreso), semilla
+            )
+        finally:
+            liberar(self.dispositivo)
         return imagen, genero

@@ -197,8 +197,8 @@ PASOS = {
 GRUPOS = {
     "pi": ["voz", "yunet", "whisper"],
     "disfraz": ["voz", "yunet", "whisper", "buffalo", "intercambio", "mejora"],
-    "ligero": ["voz", "yunet", "whisper", "sd15", "vae15", "clip", "faceid", "buffalo"],
-    "calidad": ["voz", "yunet", "whisper", "caras", "vae", "instantid", "base", "pipeline"],
+    "ligero": ["voz", "yunet", "whisper", "sd15", "vae15", "clip", "faceid", "buffalo", "filtro"],
+    "calidad": ["voz", "yunet", "whisper", "caras", "vae", "instantid", "base", "pipeline", "filtro"],
 }
 
 

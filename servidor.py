@@ -8,7 +8,7 @@ from PIL import Image
 
 import config
 import profesiones
-from generador import SinCara, crear_local, motor_elegido
+from generador import Bloqueada, SinCara, crear_local, motor_elegido
 
 generador = None
 
@@ -47,6 +47,9 @@ class Manejador(BaseHTTPRequestHandler):
             imagen, genero = generador.generar(foto, profesion, genero)
         except SinCara:
             self.responder(422, b"sin cara")
+            return
+        except Bloqueada:
+            self.responder(409, b"bloqueada")
             return
         buffer = io.BytesIO()
         imagen.save(buffer, "JPEG", quality=95)

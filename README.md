@@ -115,4 +115,6 @@ La Raspberry no puede generar las imágenes. Ella maneja el espejo (cámara, mic
 
 ## Privacidad
 
+Cada imagen generada pasa por el **filtro de seguridad** oficial de Stable Diffusion antes de mostrarse. Si detecta desnudez, la descarta y genera otra (hasta 3 veces); si todas fallan, la máquina dice que se trabó y no muestra nada. El filtro no es perfecto: siempre debe haber un adulto supervisando.
+
 Las fotos de los niños no se guardan: solo existen en memoria mientras se genera la imagen (`GUARDAR = False` en `config.py`). En el modo servidor, la foto viaja solo por la red local. Hay que pedir permiso a los padres y aclarar que la imagen es una fantasía, no una predicción.
