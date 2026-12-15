@@ -11,6 +11,10 @@ class SinCara(Exception):
     pass
 
 
+class Bloqueada(Exception):
+    pass
+
+
 def elegir_dispositivo():
     import torch
 
@@ -41,6 +45,39 @@ def rebanar_atencion(unet, dispositivo):
     unet.set_attn_processor(procesadores)
 
 
+class Filtro:
+    def __init__(self, dispositivo):
+        import torch
+        from diffusers.pipelines.stable_diffusion.safety_checker import StableDiffusionSafetyChecker
+        from transformers import CLIPImageProcessor
+
+        self.dispositivo = dispositivo
+        self.tipo = torch.float32 if dispositivo == "cpu" else torch.float16
+        carpeta = config.MODELOS / "filtro"
+        self.modelo = StableDiffusionSafetyChecker.from_pretrained(
+            carpeta / "safety_checker", variant="fp16", dtype=self.tipo
+        ).to(dispositivo)
+        self.extractor = CLIPImageProcessor.from_pretrained(carpeta / "feature_extractor")
+
+    def seguro(self, imagen):
+        import numpy as np
+        import torch
+
+        entrada = self.extractor(imagen, return_tensors="pt").pixel_values.to(self.dispositivo, self.tipo)
+        with torch.inference_mode():
+            _, marcadas = self.modelo(clip_input=entrada, images=np.zeros((1, 1, 1, 3), dtype=np.float32))
+        return not any(marcadas)
+
+
+def con_filtro(filtro, dibujar, semilla):
+    for intento in range(config.INTENTOS_FILTRO):
+        imagen = dibujar(semilla + intento)
+        if filtro.seguro(imagen):
+            return imagen
+        print("🚫 Imagen descartada por el filtro de seguridad")
+    raise Bloqueada()
+
+
 def liberar(dispositivo):
     import torch
 
@@ -69,6 +106,8 @@ class GeneradorRemoto:
         )
         if respuesta.status_code == 422:
             raise SinCara()
+        if respuesta.status_code == 409:
+            raise Bloqueada()
         respuesta.raise_for_status()
         imagen = Image.open(io.BytesIO(respuesta.content)).convert("RGB")
         return imagen, respuesta.headers.get("X-Genero") or genero

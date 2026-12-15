@@ -136,6 +136,12 @@ def buffalo():
             shutil.move(ruta, destino)
 
 
+def filtro():
+    paso("Filtro de seguridad de Stable Diffusion (~0.6 GB)")
+    for archivo in ["safety_checker/config.json", "safety_checker/model.fp16.safetensors", "feature_extractor/preprocessor_config.json"]:
+        hf_hub_download("stable-diffusion-v1-5/stable-diffusion-v1-5", archivo, local_dir=MODELOS / "filtro")
+
+
 def pipeline():
     paso("Código del pipeline InstantID (diffusers community)")
     destino = RAIZ / "terceros" / "pipeline_instantid.py"
@@ -161,6 +167,7 @@ PASOS = {
     "clip": clip,
     "faceid": faceid,
     "buffalo": buffalo,
+    "filtro": filtro,
     "caras": caras,
     "vae": vae,
     "instantid": instantid,
@@ -170,8 +177,8 @@ PASOS = {
 
 GRUPOS = {
     "pi": ["voz", "yunet", "whisper"],
-    "ligero": ["voz", "yunet", "whisper", "sd15", "vae15", "clip", "faceid", "buffalo"],
-    "calidad": ["voz", "yunet", "whisper", "caras", "vae", "instantid", "base", "pipeline"],
+    "ligero": ["voz", "yunet", "whisper", "sd15", "vae15", "clip", "faceid", "buffalo", "filtro"],
+    "calidad": ["voz", "yunet", "whisper", "caras", "vae", "instantid", "base", "pipeline", "filtro"],
 }
 
 

@@ -11,7 +11,7 @@ import config
 import profesiones
 from boton import Boton
 from camara import Camara
-from generador import SinCara, crear
+from generador import Bloqueada, SinCara, crear
 from oido import Oido
 from voz import Voz
 
@@ -221,6 +221,10 @@ class Maquina:
         except SinCara:
             e.cambiar("error", "No vi tu cara", "Presiona el botón para intentarlo otra vez")
             v.decir(SIN_CARA)
+            return
+        except Bloqueada:
+            e.cambiar("error", "¡Uy!", "Presiona el botón para intentarlo otra vez")
+            v.decir(TRABADA)
             return
         print(f"⏱️  Imagen en {time.monotonic() - inicio:.1f} s")
         nombre = profesiones.nombre(profesion, genero)

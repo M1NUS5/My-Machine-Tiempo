@@ -10,7 +10,7 @@ from transformers import CLIPVisionModelWithProjection
 
 import config
 import profesiones
-from generador import SinCara, elegir_dispositivo, liberar, memoria_grafica, rebanar_atencion
+from generador import Filtro, SinCara, con_filtro, elegir_dispositivo, liberar, memoria_grafica, rebanar_atencion
 
 
 class GeneradorLigero:
@@ -54,8 +54,10 @@ class GeneradorLigero:
         rebanar_atencion(self.pipe.unet, self.dispositivo)
         if self.dispositivo == "cuda" and memoria_grafica() < config.VRAM_MINIMA:
             self.pipe.enable_model_cpu_offload()
+            self.filtro = Filtro("cpu")
         else:
             self.pipe.to(self.dispositivo)
+            self.filtro = Filtro(self.dispositivo)
         self.pipe.set_progress_bar_config(disable=True)
         self.proyeccion = self.pipe.unet.encoder_hid_proj.image_projection_layers[0]
         self.proyeccion.shortcut = True
@@ -113,6 +115,10 @@ class GeneradorLigero:
         identidad = self._identidad(cara.normed_embedding, recorte)
         semilla = config.SEMILLA if config.SEMILLA is not None else int(time.time())
         prompt = profesiones.prompt(profesion, genero, config.EDAD)
-        imagen = self._dibujar(prompt, identidad, config.PASOS_LIGERO, semilla, progreso)
-        liberar(self.dispositivo)
+        try:
+            imagen = con_filtro(
+                self.filtro, lambda s: self._dibujar(prompt, identidad, config.PASOS_LIGERO, s, progreso), semilla
+            )
+        finally:
+            liberar(self.dispositivo)
         return imagen, genero
