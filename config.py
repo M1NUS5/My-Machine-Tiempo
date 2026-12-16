@@ -17,7 +17,8 @@ PANTALLA_COMPLETA = ES_PI or SISTEMA == "Windows"
 VENTANA = None
 MOSTRAR_CAMARA = not ES_PI
 
-CAMARA = 0
+CAMARA = None
+CAMARAS_AL_FINAL = ["integrated", "integrada", "built-in", "internal", "virtual"]
 ESPEJO = True
 CARA_MINIMA = 80
 

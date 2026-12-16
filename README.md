@@ -101,7 +101,7 @@ La gente que pasa lejos no la activa. Si se activa desde muy lejos o le cuesta a
 
 - Si el programa se cae, se vuelve a abrir solo (hasta 5 veces).
 - Si Windows pide contraseña al encender, la máquina no se abre hasta que alguien entre. Para la exposición conviene quitar la contraseña o activar el inicio de sesión automático.
-- Si conectan una cámara USB y no la usa, cambia `CAMARA = 0` por `CAMARA = 1` en `config.py`.
+- Cámara USB: conéctala a cualquier puerto **antes** de abrir la máquina y la usa sola; si no está conectada, usa la integrada. En `registro.txt` dice cuál abrió (`📷 Cámara 1: ...`). Para forzar una, pon su número en `config.py`: `CAMARA = 1`.
 - Si montan la laptop de lado, pon la pantalla en **Vertical** en Configuración → Pantalla → Orientación; la máquina se acomoda sola.
 - Si Windows dice «Windows protegió su PC» al abrir el instalador: **Más información → Ejecutar de todas formas**.
 - Si algo falla al instalar, copia todo el texto de la ventana y compártelo con el equipo.
