@@ -2,11 +2,13 @@
 setlocal
 cd /d "%~dp0"
 set PYTHONUTF8=1
+set "PASO=revisar Python"
 title Instalando la Maquina del tiempo
 
 echo ============================================================
 echo  Instalando la Maquina del tiempo. Tarda varios minutos y
 echo  necesita internet. No cierres esta ventana.
+echo  Carpeta: %CD%
 echo ============================================================
 
 set "PY="
@@ -15,17 +17,24 @@ if not defined PY (
   py -3.12 -c "import sys" >nul 2>nul && set "PY=py -3.12"
 )
 if not defined PY (
+  set "PASO=descargar Python 3.12"
   echo.
   echo [1/5] Descargando Python 3.12...
-  curl -L --fail -o python-instalador.exe https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe || powershell -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe' -OutFile 'python-instalador.exe'"
-  if not exist python-instalador.exe goto error
-  echo       Instalando Python 3.12 dentro de esta carpeta...
-  start /wait "" python-instalador.exe /quiet InstallAllUsers=0 "TargetDir=%CD%\python" Include_launcher=0 PrependPath=0 Include_test=0 Shortcuts=0 AssociateFiles=0
-  del python-instalador.exe
+  curl -L --fail -o python-paquete.zip https://www.nuget.org/api/v2/package/python/3.12.10 || powershell -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol='Tls12'; $ProgressPreference='SilentlyContinue'; Invoke-WebRequest -UseBasicParsing -Uri 'https://www.nuget.org/api/v2/package/python/3.12.10' -OutFile 'python-paquete.zip'"
+  if not exist python-paquete.zip goto error
+  set "PASO=descomprimir Python 3.12"
+  echo       Descomprimiendo Python 3.12 dentro de esta carpeta...
+  if exist python-tmp rmdir /s /q python-tmp
+  powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; Expand-Archive -Force -LiteralPath 'python-paquete.zip' -DestinationPath 'python-tmp'"
+  if exist python rmdir /s /q python
+  move python-tmp\tools python >nul
+  rmdir /s /q python-tmp
+  del python-paquete.zip
   if not exist "%CD%\python\python.exe" goto error
   set "PY="%CD%\python\python.exe""
 )
 
+set "PASO=revisar la carpeta"
 %PY% -c "import os,sys; d=os.getcwd(); sys.exit(0 if d.isascii() and ' ' not in d else 1)"
 if errorlevel 1 (
   echo.
@@ -36,26 +45,34 @@ if errorlevel 1 (
   pause
 )
 
+if exist .venv\Scripts\python.exe (
+  .venv\Scripts\python.exe -c "import sys" >nul 2>nul || rmdir /s /q .venv
+)
 if not exist .venv\Scripts\python.exe (
+  set "PASO=crear el entorno de Python"
   echo.
   echo [2/5] Creando el entorno de Python...
   %PY% -m venv .venv
   if errorlevel 1 goto error
 )
 call .venv\Scripts\activate.bat
+set "PASO=actualizar pip"
 python -m pip install --upgrade pip
 if errorlevel 1 goto error
 
+set "PASO=instalar librerias"
 echo.
 echo [3/5] Instalando librerias...
 pip install -r requirements_disfraz.txt
 if errorlevel 1 goto error
 
+set "PASO=descargar modelos"
 echo.
 echo [4/5] Descargando modelos...
 python descargar_modelos.py disfraz
 if errorlevel 1 goto error
 
+set "PASO=crear accesos directos"
 echo.
 echo [5/5] Accesos directos, inicio automatico y energia...
 powershell -NoProfile -Command "Get-ChildItem -LiteralPath '%CD%' -File | Unblock-File"
@@ -82,6 +99,10 @@ exit /b 0
 
 :error
 echo.
-echo Algo fallo. Copia todo el texto de esta ventana y compartelo con el equipo.
+echo ============================================================
+echo  Algo fallo en el paso: %PASO%
+echo  Carpeta: %CD%
+echo  Toma foto de esta ventana completa y compartela con el equipo.
+echo ============================================================
 pause
 exit /b 1
