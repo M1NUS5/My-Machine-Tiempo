@@ -13,11 +13,12 @@ def _es_raspberry():
 SISTEMA = platform.system()
 ES_PI = _es_raspberry()
 
-PANTALLA_COMPLETA = ES_PI
+PANTALLA_COMPLETA = ES_PI or SISTEMA == "Windows"
 VENTANA = None
 MOSTRAR_CAMARA = not ES_PI
 
-CAMARA = 0
+CAMARA = None
+CAMARAS_AL_FINAL = ["integrated", "integrada", "built-in", "internal", "virtual"]
 ESPEJO = True
 CARA_MINIMA = 80
 
@@ -34,7 +35,7 @@ GENERADOR = "remoto" if ES_PI else "local"
 SERVIDOR = "http://192.168.1.100:8765"
 PUERTO = 8765
 
-MOTOR = "auto"
+MOTOR = "disfraz"
 EDAD = 30
 SEMILLA = None
 CALENTAR = True
@@ -61,6 +62,18 @@ FUERZA_CARA_CALIDAD = 0.6
 FUERZA_POSE_CALIDAD = 0.45
 TAMANO_CARA = 0.14
 ALTURA_CARA = 0.33
+
+OPCIONES = ["bombero", "doctor", "astronauta", "policía", "chef"]
+PLANTILLAS = RAIZ / "plantillas"
+MEJORAR_CARA = True
+MEZCLA_MEJORA = 0.8
+VIAJE_MINIMO = 4.0
+
+INICIO_CON_CARA = True
+CARA_INICIO = 110
+SEGUNDOS_CARA = 1.5
+SIN_CARA_PARA_REARMAR = 1.0
+REPETIR_DESPUES = 15
 
 TIEMPO_RESULTADO = 30
 GUARDAR = False

@@ -21,9 +21,41 @@ Botón → la máquina pregunta (voz Piper) → el niño responde (Whisper)
 | `generador.py` | Elige el motor de imágenes o se conecta al servidor |
 | `generador_ligero.py` | Motor ligero: SD 1.5 + IP-Adapter FaceID (Mac, PC sin NVIDIA) |
 | `generador_calidad.py` | Motor de calidad: SDXL + InstantID (PC con NVIDIA de 12 GB o más) |
+| `generador_disfraz.py` | Modo disfraz: pone la cara del niño en una foto ya preparada (cualquier computadora) |
+| `crear_plantillas.py` | Crea las fotos de adultos para el modo disfraz (en la Mac) |
+| `plantillas/` | Las fotos de adultos del modo disfraz |
 | `servidor.py` | Corre el motor en otra computadora para que la Raspberry le pida las imágenes |
 | `probar_generador.py` | Prueba solo el generador con una foto |
 | `descargar_modelos.py` | Descarga los modelos |
+
+## Modo disfraz (rama `modo-disfraz`)
+
+Versión para computadoras sin tarjeta NVIDIA, como la Dell Inspiron 5559. En lugar de dibujar una imagen nueva, la máquina ya tiene fotos de adultos preparadas (las **plantillas**) y solo pone la cara del niño encima, como un disfraz.
+
+- El niño escoge entre 5 opciones: **bombero, doctor, astronauta, policía y chef**. La máquina las dice y las muestra en pantalla.
+- Si pide otra profesión, la máquina le dice que todavía no la tiene.
+- Las teclas **1 a 5** escogen la opción directo (sirve si hay mucho ruido).
+- Hay dos plantillas por profesión y por género (piel más clara y más morena). La máquina escoge la que más se parece al tono de piel del niño.
+- Tarda unos 3 s en la Mac. En la Dell calculo entre 10 y 15 s (sin medir).
+
+Cómo funciona: insightface encuentra la cara → **inswapper** pone la cara del niño sobre la del adulto → **GFPGAN** le devuelve nitidez a la cara.
+
+Los modelos de insightface (incluido inswapper) solo se permiten para uso no comercial. Para un proyecto escolar está bien.
+
+### Cambiar las opciones
+
+1. Edita `OPCIONES` en `config.py` (los nombres de `profesiones.py`).
+2. En la Mac, con los modelos del motor ligero y el filtro de seguridad (`python descargar_modelos.py ligero filtro`), crea candidatas:
+
+   ```bash
+   python crear_plantillas.py veterinario --cantidad=3
+   ```
+
+3. Revisa `plantillas/candidatas/` y copia las mejores a `plantillas/` con el nombre `profesion_ga.jpg`: `g` es `m` o `f` y `a` es la piel clara, `b` la morena. Por ejemplo, `veterinario_fb.jpg`.
+
+Que en la plantilla la cara se vea completa, de frente y sin nada encima (lentes, cubrebocas, visera).
+
+El filtro de seguridad descarta las imágenes con desnudez, pero revisa cada plantilla antes de usarla: la IA a veces pone ropa inapropiada (escotes, tops cortos) aunque se le pida que no.
 
 ## Instalar en Mac
 
@@ -34,33 +66,45 @@ pip install -r requirements.txt
 python descargar_modelos.py ligero
 ```
 
-## Instalar en Windows
+## Instalar en la laptop (Windows)
 
-1. Instala [Python 3.12](https://www.python.org/downloads/) y marca la casilla **Add python.exe to PATH**.
-2. Clona el repositorio en una carpeta corta, **sin acentos ni espacios**, por ejemplo `C:\MaquinaTiempo`. Con acentos (como `Estadías`) algunas librerías no abren los modelos.
+La laptop es el espejo: al encenderla, la máquina del tiempo se abre sola en pantalla completa.
 
-   ```bat
-   git clone https://github.com/M1NUS5/My-Machine-Tiempo.git C:\MaquinaTiempo
-   ```
+1. Descarga esta rama: [My-Machine-Tiempo-modo-disfraz.zip](https://github.com/M1NUS5/My-Machine-Tiempo/archive/refs/heads/modo-disfraz.zip) (o `git clone -b modo-disfraz https://github.com/M1NUS5/My-Machine-Tiempo.git C:\MaquinaTiempo`).
+2. Descomprímela en una carpeta corta, **sin acentos ni espacios**: `C:\MaquinaTiempo` (que `app.py` quede directo en esa carpeta).
+3. Doble clic en **`instalar_windows.bat`**, con internet. Tarda varios minutos y hace todo solo:
+   - si la laptop no tiene Python 3.12, lo descarga y lo instala dentro de la carpeta;
+   - instala las librerías y descarga los modelos (unos 1.5 GB);
+   - crea el acceso **Maquina del tiempo** en el escritorio;
+   - hace que se abra sola al encender la laptop, unos 20 segundos después de entrar a Windows;
+   - conectada a la corriente, la pantalla ya no se apaga ni se suspende.
+   - el botón de encendido apaga la laptop (en lugar de suspenderla).
+4. Reinicia la laptop para comprobar que se abre sola.
 
-3. Doble clic en `instalar_windows.bat`. Crea el entorno, instala PyTorch con CUDA si hay tarjeta NVIDIA (o para procesador si no hay) y descarga los modelos. Al final dice qué tarjeta y qué motor va a usar.
-4. Para usarlo:
+Ya instalada no necesita internet.
 
-   ```bat
-   cd C:\MaquinaTiempo
-   .venv\Scripts\activate
-   python app.py
-   ```
+### En la exposición (sin tocar la laptop)
 
-Si algo falla, copia todo el texto de la ventana y compártelo con el equipo.
+1. **Encender:** botón de encendido de la laptop. La máquina se abre sola.
+2. **Usar:** el niño se para frente al espejo. Cuando su cara se ve de cerca por 1.5 segundos, la máquina lo saluda y empieza. Todo lo demás es por voz.
+3. Cuando termina, no vuelve a empezar con el mismo niño hasta que se quite del espejo (o después de 15 segundos si se queda parado). Si llega otro niño, empieza con él.
+4. **Apagar:** botón de encendido de la laptop.
 
-| Computadora | Motor | Tiempo por imagen |
-|---|---|---|
-| NVIDIA con 12 GB o más | Calidad (SDXL + InstantID) | segundos |
-| NVIDIA con menos de 12 GB | Ligero | segundos |
-| Sin NVIDIA (Intel/AMD) | Ligero en el procesador | varios minutos (aprox.) |
+La gente que pasa lejos no la activa. Si se activa desde muy lejos o le cuesta activarse, ajusta `CARA_INICIO` en `config.py` (tamaño mínimo de la cara en pixeles: más alto = hay que acercarse más). La barra espaciadora y las teclas 1 a 5 siguen funcionando por si acaso.
 
-Para elegir el motor a mano: `MOTOR = "ligero"` o `MOTOR = "calidad"` en `config.py`.
+| Qué | Cómo |
+|---|---|
+| Cerrar la máquina | **Ctrl + Q** (Esc no la cierra en pantalla completa, para que un niño no la cierre por accidente) |
+| Abrirla otra vez | Acceso **Maquina del tiempo** del escritorio |
+| Que ya no se abra sola | `quitar_inicio_automatico.bat` |
+| Ver errores | `registro.txt` en la carpeta del proyecto |
+
+- Si el programa se cae, se vuelve a abrir solo (hasta 5 veces).
+- Si Windows pide contraseña al encender, la máquina no se abre hasta que alguien entre. Para la exposición conviene quitar la contraseña o activar el inicio de sesión automático.
+- Cámara USB: conéctala a cualquier puerto **antes** de abrir la máquina y la usa sola; si no está conectada, usa la integrada. En `registro.txt` dice cuál abrió (`📷 Cámara 1: ...`). Para forzar una, pon su número en `config.py`: `CAMARA = 1`.
+- Si montan la laptop de lado, pon la pantalla en **Vertical** en Configuración → Pantalla → Orientación; la máquina se acomoda sola.
+- Si Windows dice «Windows protegió su PC» al abrir el instalador: **Más información → Ejecutar de todas formas**.
+- Si algo falla al instalar, copia todo el texto de la ventana y compártelo con el equipo.
 
 ## Usar
 
@@ -68,7 +112,7 @@ Para elegir el motor a mano: `MOTOR = "ligero"` o `MOTOR = "calidad"` en `config
 python app.py
 ```
 
-- **Barra espaciadora** = botón. **Esc** = salir.
+- **Barra espaciadora** o **Enter** = botón. **Esc** = salir (en pantalla completa: **Ctrl + Q**).
 - La primera vez macOS pide permiso de cámara y micrófono para la terminal.
 - En Windows, si no ve la cámara o el micrófono: Configuración → Privacidad y seguridad → Cámara / Micrófono → activar **Permitir que las aplicaciones de escritorio accedan**. Cierra Zoom, Teams o cualquier programa que esté usando la cámara.
 

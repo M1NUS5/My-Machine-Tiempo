@@ -22,7 +22,7 @@ def foto_de_camara():
 
 def main():
     argumentos = [a for a in sys.argv[1:] if not a.startswith("--")]
-    motor = "calidad" if "--calidad" in sys.argv else "ligero" if "--ligero" in sys.argv else motor_elegido()
+    motor = next((a[2:] for a in sys.argv[1:] if a in ("--calidad", "--ligero", "--disfraz")), None) or motor_elegido()
     if argumentos and Path(argumentos[0]).exists():
         foto = Image.open(argumentos.pop(0)).convert("RGB")
     else:

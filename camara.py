@@ -15,7 +15,7 @@ SIN_PERMISO = {
     "Windows": (
         "No pude abrir la cámara. Revisa que esté conectada y que ninguna otra app la use (Zoom, Teams, Cámara), "
         "y dale permiso en: Configuración → Privacidad y seguridad → Cámara → «Permitir que las apps de escritorio "
-        "accedan a la cámara». Si tienes varias cámaras, cambia CAMARA en config.py (0, 1, 2...)."
+        "accedan a la cámara». Si tienes varias cámaras y usa la que no es, cambia CAMARA en config.py (0, 1, 2...)."
     ),
 }
 
@@ -25,21 +25,59 @@ ESPERANDO = {
 }
 
 
+def candidatas():
+    if config.CAMARA is not None:
+        return [(config.CAMARA, "elegida en config.py")]
+    if config.SISTEMA != "Windows":
+        return [(0, "principal")]
+    try:
+        from cv2_enumerate_cameras import enumerate_cameras
+
+        lista = [(c.index, c.name) for c in enumerate_cameras(cv2.CAP_DSHOW)]
+    except Exception as error:
+        print(f"⚠️ No pude leer los nombres de las cámaras: {error}", flush=True)
+        return [(1, "USB"), (0, "integrada")]
+    return sorted(lista, key=lambda c: turno(c[1]))
+
+
+def turno(nombre):
+    for lugar, palabra in enumerate(config.CAMARAS_AL_FINAL, 1):
+        if palabra in nombre.lower():
+            return lugar
+    return 0
+
+
+def da_imagen(captura, segundos=3):
+    fin = time.monotonic() + segundos
+    while time.monotonic() < fin:
+        ok, cuadro = captura.read()
+        if ok and cuadro is not None:
+            return True
+        time.sleep(0.05)
+    return False
+
+
 def abrir_camara(espera=30):
     fin = time.monotonic() + espera
     aviso = False
     while True:
-        if config.SISTEMA == "Windows":
-            captura = cv2.VideoCapture(config.CAMARA, cv2.CAP_DSHOW)
-        else:
-            captura = cv2.VideoCapture(config.CAMARA)
-        if captura.isOpened():
-            captura.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
-            captura.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
-            return captura
-        captura.release()
+        opciones = candidatas()
+        for numero, nombre in opciones:
+            if config.SISTEMA == "Windows":
+                captura = cv2.VideoCapture(numero, cv2.CAP_DSHOW)
+            else:
+                captura = cv2.VideoCapture(numero)
+            if captura.isOpened():
+                captura.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+                captura.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
+                if len(opciones) == 1 or da_imagen(captura):
+                    ancho = int(captura.get(cv2.CAP_PROP_FRAME_WIDTH))
+                    alto = int(captura.get(cv2.CAP_PROP_FRAME_HEIGHT))
+                    print(f"📷 Cámara {numero}: {nombre} ({ancho}x{alto})", flush=True)
+                    return captura
+            captura.release()
         if time.monotonic() > fin:
-            raise RuntimeError(SIN_PERMISO.get(config.SISTEMA, f"No encontré la cámara número {config.CAMARA}."))
+            raise RuntimeError(SIN_PERMISO.get(config.SISTEMA, "No encontré ninguna cámara."))
         if not aviso:
             print(ESPERANDO.get(config.SISTEMA, "📷 Esperando la cámara..."), flush=True)
             aviso = True

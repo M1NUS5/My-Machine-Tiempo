@@ -1,5 +1,7 @@
 import math
 import random
+import socket
+import sys
 import threading
 import time
 import traceback
@@ -23,13 +25,23 @@ ROJO = (255, 110, 90)
 
 SALUDO = "¡Hola! Soy la máquina del tiempo. ¿Qué quieres ser de grande?"
 REPETIR = "No te entendí bien. ¿Me lo repites? ¿Qué quieres ser de grande?"
-NO_ENTENDI = "Lo siento, no te entendí. Presiona el botón para intentarlo otra vez."
+OTRA_VEZ = "Inténtalo otra vez en un momento." if config.INICIO_CON_CARA else "Presiona el botón para intentarlo otra vez."
+INVITACION = "Párate frente al espejo para viajar al futuro" if config.INICIO_CON_CARA else "Presiona el botón para viajar al futuro"
+NO_ENTENDI = f"Lo siento, no te entendí. {OTRA_VEZ}"
 NO_TE_VEO = "No te veo bien. Párate frente al espejo y mira al centro."
 VIAJE = "¡Agárrate fuerte! Vamos a viajar al futuro."
-SIN_CARA = "No pude ver bien tu cara. Presiona el botón para intentarlo otra vez."
-TRABADA = "Uy, la máquina se trabó. Presiona el botón para intentarlo otra vez."
+SIN_CARA = f"No pude ver bien tu cara. {OTRA_VEZ}"
+TRABADA = f"Uy, la máquina se trabó. {OTRA_VEZ}"
 GENERO = "Una pregunta más: ¿eres niño o niña?"
 CUENTA = [(3, "tres"), (2, "dos"), (1, "uno")]
+
+OPCIONES = [p for p in map(profesiones.buscar, config.OPCIONES or []) if p]
+if OPCIONES:
+    LISTA = profesiones.enumerar(profesiones.alternados(OPCIONES))
+    SALUDO = f"¡Hola! Soy la máquina del tiempo. ¿Qué quieres ser de grande? Puedes ser {LISTA}."
+    REPETIR = f"No te entendí bien. ¿Qué quieres ser? Puedes ser {LISTA}."
+PISTA = profesiones.pista(OPCIONES) if OPCIONES else None
+NO_LA_TENGO = f"¡Esa todavía no la tengo! Escoge una: {LISTA}." if OPCIONES else REPETIR
 
 MICROFONO = {
     "Darwin": (
@@ -41,6 +53,34 @@ MICROFONO = {
         "→ «Permitir que las apps de escritorio accedan al micrófono», y que sea el micrófono predeterminado."
     ),
 }
+
+
+def preparar_registro():
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    archivo = open(config.RAIZ / "registro.txt", "a", encoding="utf-8", buffering=1)
+    archivo.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n")
+    sys.stdout = sys.stderr = archivo
+
+
+def unica():
+    candado = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        candado.bind(("127.0.0.1", config.PUERTO + 1))
+    except OSError:
+        candado.close()
+        return None
+    return candado
+
+
+def salir(evento):
+    if evento.type == pygame.QUIT:
+        return True
+    if evento.type != pygame.KEYDOWN:
+        return False
+    if evento.key == pygame.K_q and evento.mod & pygame.KMOD_CTRL:
+        return True
+    return evento.key == pygame.K_ESCAPE and not config.PANTALLA_COMPLETA
 
 
 def tamano_ventana():
@@ -59,6 +99,7 @@ class Estado:
         self.texto = "Encendiendo..."
         self.cuenta = None
         self.progreso = None
+        self.lista = False
         self.imagen = None
         self.inicio = time.monotonic()
         self.nivel = 0.0
@@ -71,6 +112,7 @@ class Estado:
             self.texto = texto
             self.cuenta = None
             self.progreso = None
+            self.lista = False
             self.inicio = time.monotonic()
             for nombre, valor in otros.items():
                 setattr(self, nombre, valor)
@@ -87,6 +129,11 @@ class Maquina:
         self.camara = camara
         self.listo = False
         self.ocupada = False
+        self.eleccion = None
+        self.armada = True
+        self.vista = None
+        self.ultima_cara = None
+        self.ultima_revision = 0.0
         threading.Thread(target=self._preparar, daemon=True).start()
 
     def _preparar(self):
@@ -94,7 +141,7 @@ class Maquina:
         try:
             e.cambiar("preparando", "Máquina del tiempo", "Cargando la voz...")
             self.voz = Voz()
-            self.voz.preparar(SALUDO, REPETIR, NO_ENTENDI, NO_TE_VEO, VIAJE, SIN_CARA, TRABADA, GENERO, *[p for _, p in CUENTA])
+            self.voz.preparar(SALUDO, REPETIR, NO_LA_TENGO, NO_ENTENDI, NO_TE_VEO, VIAJE, SIN_CARA, TRABADA, GENERO, *[p for _, p in CUENTA])
             e.cambiar("preparando", "Máquina del tiempo", "Cargando el oído...")
             self.oido = Oido()
             if self.oido.probar() == 0.0:
@@ -114,21 +161,50 @@ class Maquina:
 
     def esperar(self):
         self.boton.luz("encendido")
-        self.estado.cambiar("espera", "Máquina del tiempo", "Presiona el botón para viajar al futuro", imagen=None)
+        self.estado.cambiar("espera", "Máquina del tiempo", INVITACION, imagen=None)
 
-    def boton_presionado(self):
-        if not self.listo or self.ocupada:
+    def boton_presionado(self, eleccion=None):
+        if not self.listo:
             return
-        if self.estado.fase == "resultado":
+        if self.ocupada:
+            if eleccion is not None and self.estado.lista:
+                self.eleccion = eleccion
+            return
+        if self.estado.fase == "resultado" and eleccion is None:
             self.esperar()
             return
+        self.iniciar(eleccion)
+
+    def iniciar(self, eleccion=None):
+        self.eleccion = eleccion
         self.ocupada = True
         threading.Thread(target=self._sesion, daemon=True).start()
 
     def revisar(self):
         e = self.estado
-        if e.fase == "resultado" and not self.ocupada and time.monotonic() - e.inicio > config.TIEMPO_RESULTADO:
+        ahora = time.monotonic()
+        if e.fase == "resultado" and not self.ocupada and ahora - e.inicio > config.TIEMPO_RESULTADO:
             self.esperar()
+        if config.INICIO_CON_CARA:
+            self._vigilar(ahora)
+
+    def _vigilar(self, ahora):
+        e = self.estado
+        if not self.listo or self.ocupada or e.fase not in ("espera", "resultado") or ahora - self.ultima_revision < 0.25:
+            return
+        self.ultima_revision = ahora
+        cuadro = self.camara.actual()
+        if cuadro is not None and any(min(caja[2], caja[3]) >= config.CARA_INICIO for caja, _ in self.camara.caras(cuadro)):
+            if self.ultima_cara is None or ahora - self.ultima_cara > 0.6:
+                self.vista = ahora
+            self.ultima_cara = ahora
+        presente = self.ultima_cara is not None and ahora - self.ultima_cara <= 0.6
+        if not self.armada:
+            fuera = self.ultima_cara is None or ahora - self.ultima_cara >= config.SIN_CARA_PARA_REARMAR
+            cansada = e.fase == "espera" and ahora - e.inicio >= config.REPETIR_DESPUES
+            self.armada = fuera or cansada
+        if self.armada and presente and ahora - self.vista >= config.SEGUNDOS_CARA:
+            self.iniciar()
 
     def _sesion(self):
         try:
@@ -138,6 +214,9 @@ class Maquina:
             self.estado.cambiar("error", "¡Uy!", "La máquina se trabó")
             self.voz.decir(TRABADA)
         finally:
+            self.eleccion = None
+            self.armada = False
+            self.ultima_cara = self.vista = time.monotonic()
             self.ocupada = False
             if self.estado.fase != "resultado":
                 self.esperar()
@@ -145,36 +224,49 @@ class Maquina:
     def _escuchar(self):
         e, v = self.estado, self.voz
         for intento in range(config.INTENTOS + 1):
-            e.cambiar("escuchando", "Te escucho...", "Di: «quiero ser...»")
+            if self.eleccion is not None:
+                return self.eleccion, None
+            e.cambiar("escuchando", "Te escucho...", "Di: «quiero ser...»", lista=bool(OPCIONES))
+            self.boton.luz("parpadeo")
+            v.tono()
+            audio = self.oido.grabar(lambda nivel: setattr(e, "nivel", nivel), lambda: self.eleccion is not None)
+            self.boton.luz("apagado")
+            if self.eleccion is not None:
+                return self.eleccion, None
+            e.cambiar("pensando", "Mmm...")
+            texto = self.oido.transcribir(audio, PISTA)
+            profesion, genero = profesiones.reconocer(texto, OPCIONES)
+            print(f"🗣️  «{texto}» → {profesion['nombre'][0] if profesion else '¿?'}")
+            if profesion:
+                return profesion, genero
+            if self.eleccion is not None:
+                return self.eleccion, None
+            if intento < config.INTENTOS:
+                if OPCIONES and profesiones.reconocer(texto)[0]:
+                    e.cambiar("pregunta", "¡Esa no la tengo!", "Escoge una de estas:", lista=True)
+                    v.decir(NO_LA_TENGO)
+                else:
+                    e.cambiar("pregunta", "No te entendí", "¿Qué quieres ser de grande?", lista=bool(OPCIONES))
+                    v.decir(REPETIR)
+        return None, None
+
+    def _preguntar_genero(self):
+        e, v = self.estado, self.voz
+        for _ in range(2):
+            e.cambiar("pregunta", "Una pregunta más", "¿Eres niño o niña?")
+            v.decir(GENERO)
+            e.cambiar("escuchando", "Te escucho...", "Di: «niño» o «niña»")
             self.boton.luz("parpadeo")
             v.tono()
             audio = self.oido.grabar(lambda nivel: setattr(e, "nivel", nivel))
             self.boton.luz("apagado")
             e.cambiar("pensando", "Mmm...")
-            texto = self.oido.transcribir(audio)
-            profesion, genero = profesiones.reconocer(texto)
-            print(f"🗣️  «{texto}» → {profesion['nombre'][0] if profesion else '¿?'}")
-            if profesion:
-                return profesion, genero
-            if intento < config.INTENTOS:
-                e.cambiar("pregunta", "No te entendí", "¿Qué quieres ser de grande?")
-                v.decir(REPETIR)
-        return None, None
-
-    def _preguntar_genero(self):
-        e, v = self.estado, self.voz
-        e.cambiar("pregunta", "Una pregunta más", "¿Eres niño o niña?")
-        v.decir(GENERO)
-        e.cambiar("escuchando", "Te escucho...", "Di: «niño» o «niña»")
-        self.boton.luz("parpadeo")
-        v.tono()
-        audio = self.oido.grabar(lambda nivel: setattr(e, "nivel", nivel))
-        self.boton.luz("apagado")
-        e.cambiar("pensando", "Mmm...")
-        texto = self.oido.transcribir(audio, profesiones.PISTA_GENERO)
-        genero = profesiones.genero_de(texto)
-        print(f"🗣️  «{texto}» → {genero or '¿?'}")
-        return genero
+            texto = self.oido.transcribir(audio, profesiones.PISTA_GENERO)
+            genero = profesiones.genero_de(texto)
+            print(f"🗣️  «{texto}» → {genero or '¿?'}")
+            if genero:
+                return genero
+        return None
 
     def _tomar_foto(self):
         e, v = self.estado, self.voz
@@ -196,11 +288,14 @@ class Maquina:
 
     def _viaje(self):
         e, v = self.estado, self.voz
-        e.cambiar("pregunta", "¡Hola!", "¿Qué quieres ser de grande?")
-        v.decir(SALUDO)
-        profesion, genero = self._escuchar()
+        if self.eleccion is not None:
+            profesion, genero = self.eleccion, None
+        else:
+            e.cambiar("pregunta", "¡Hola!", "¿Qué quieres ser de grande?", lista=bool(OPCIONES))
+            v.decir(SALUDO)
+            profesion, genero = self._escuchar()
         if profesion is None:
-            e.cambiar("error", "No te entendí", "Presiona el botón para intentarlo otra vez")
+            e.cambiar("error", "No te entendí", OTRA_VEZ.rstrip("."))
             v.decir(NO_ENTENDI)
             return
         if genero is None:
@@ -210,7 +305,7 @@ class Maquina:
         v.decir(f"¡{nombre}! Muy bien. Mírate en el espejo y sonríe.")
         foto = self._tomar_foto()
         if foto is None:
-            e.cambiar("error", "No te veo", "Presiona el botón para intentarlo otra vez")
+            e.cambiar("error", "No te veo", OTRA_VEZ.rstrip("."))
             return
         e.cambiar("viajando", "Viajando al futuro...", nombre, progreso=0.0)
         self.boton.luz("parpadeo")
@@ -219,14 +314,15 @@ class Maquina:
         try:
             imagen, genero = self.generador.generar(foto, profesion, genero, lambda p: setattr(e, "progreso", p))
         except SinCara:
-            e.cambiar("error", "No vi tu cara", "Presiona el botón para intentarlo otra vez")
+            e.cambiar("error", "No vi tu cara", OTRA_VEZ.rstrip("."))
             v.decir(SIN_CARA)
             return
         except Bloqueada:
-            e.cambiar("error", "¡Uy!", "Presiona el botón para intentarlo otra vez")
+            e.cambiar("error", "¡Uy!", OTRA_VEZ.rstrip("."))
             v.decir(TRABADA)
             return
         print(f"⏱️  Imagen en {time.monotonic() - inicio:.1f} s")
+        time.sleep(max(0.0, config.VIAJE_MINIMO - (time.monotonic() - inicio)))
         nombre = profesiones.nombre(profesion, genero)
         if config.GUARDAR:
             config.CARPETA_GUARDADO.mkdir(exist_ok=True)
@@ -261,6 +357,7 @@ class Pantalla:
             "titulo": pygame.font.Font(None, int(self.base * 0.13)),
             "texto": pygame.font.Font(None, int(self.base * 0.085)),
             "chica": pygame.font.Font(None, int(self.base * 0.055)),
+            "opcion": pygame.font.Font(None, int(self.base * 0.07)),
             "cuenta": pygame.font.Font(None, int(self.base * 0.75)),
         }
         self.guardada = (None, None)
@@ -331,6 +428,13 @@ class Pantalla:
         self.ventana.blit(superficie, destino)
         pygame.draw.rect(self.ventana, DORADO, destino, 2)
 
+    def opciones(self, arriba):
+        letra = self.fuentes["opcion"]
+        alto = letra.get_linesize() * 1.25
+        for numero, profesion in enumerate(OPCIONES, 1):
+            superficie = letra.render(f"{numero}   {profesiones.rotulo(profesion)}", True, BLANCO)
+            self.ventana.blit(superficie, superficie.get_rect(midtop=(self.ancho / 2, arriba + (numero - 1) * alto)))
+
     def superficie(self, imagen):
         if self.guardada[0] is not imagen:
             self.guardada = (imagen, pygame.image.frombuffer(imagen.tobytes(), imagen.size, "RGB"))
@@ -358,8 +462,11 @@ class Pantalla:
             alfa = 255 if fase == "preparando" else int(160 + 95 * math.sin(t * 3))
             self.escribir(datos["texto"], "texto", BLANCO, self.alto * 0.78, alfa)
         elif fase in ("pregunta", "entendi", "error"):
-            self.escribir(datos["titulo"], "titulo", ROJO if fase == "error" else DORADO, self.alto * 0.3)
-            self.escribir(datos["texto"], "texto", CIAN, self.alto * 0.48)
+            arriba = 0.22 if datos["lista"] else 0.3
+            self.escribir(datos["titulo"], "titulo", ROJO if fase == "error" else DORADO, self.alto * arriba)
+            self.escribir(datos["texto"], "texto", CIAN, self.alto * (arriba + 0.15))
+            if datos["lista"]:
+                self.opciones(self.alto * 0.48)
         elif fase == "escuchando":
             fuerza = min(1.0, datos["nivel"] * 10)
             for anillo in range(3):
@@ -368,6 +475,8 @@ class Pantalla:
             pygame.draw.circle(self.ventana, DORADO, (centro[0], int(self.alto * 0.42)), int(self.base * 0.07))
             self.escribir(datos["titulo"], "titulo", DORADO, self.alto * 0.2)
             self.escribir(datos["texto"], "texto", BLANCO, self.alto * 0.66)
+            if datos["lista"]:
+                self.opciones(self.alto * 0.72)
         elif fase == "pensando":
             for punto in range(3):
                 brillo = 0.5 + 0.5 * math.sin(t * 5 - punto * 0.8)
@@ -411,6 +520,11 @@ class Pantalla:
 
 
 def main():
+    preparar_registro()
+    candado = unica()
+    if candado is None:
+        print("La máquina del tiempo ya está abierta")
+        return
     estado = Estado()
     boton = Boton()
     pantalla = Pantalla()
@@ -419,12 +533,14 @@ def main():
     reloj = pygame.time.Clock()
     while True:
         for evento in pygame.event.get():
-            if evento.type == pygame.QUIT or (evento.type == pygame.KEYDOWN and evento.key == pygame.K_ESCAPE):
+            if salir(evento):
                 camara.cerrar()
                 pygame.quit()
                 return
             if evento.type == pygame.KEYDOWN and evento.key in (pygame.K_SPACE, pygame.K_RETURN):
                 boton.presionar()
+            if evento.type == pygame.KEYDOWN and OPCIONES and evento.unicode in "123456789"[: len(OPCIONES)] and evento.unicode:
+                maquina.boton_presionado(OPCIONES[int(evento.unicode) - 1])
         if boton.tomar():
             maquina.boton_presionado()
         maquina.revisar()

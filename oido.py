@@ -18,7 +18,7 @@ class Oido:
         sd.wait()
         return float(np.abs(audio).max())
 
-    def grabar(self, nivel=None):
+    def grabar(self, nivel=None, parar=None):
         frecuencia = int(sd.query_devices(kind="input")["default_samplerate"])
         bloque = frecuencia // 10
         partes = []
@@ -32,6 +32,8 @@ class Oido:
                 fuerza = float(np.sqrt(np.mean(datos**2)))
                 if nivel:
                     nivel(fuerza)
+                if parar and parar():
+                    break
                 if fuerza > config.UMBRAL_VOZ:
                     hablando = True
                     silencio = 0.0

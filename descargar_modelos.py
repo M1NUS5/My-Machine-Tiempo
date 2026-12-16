@@ -142,6 +142,23 @@ def filtro():
         hf_hub_download("stable-diffusion-v1-5/stable-diffusion-v1-5", archivo, local_dir=MODELOS / "filtro")
 
 
+def facefusion(archivo):
+    destino = MODELOS / archivo
+    if not destino.exists():
+        ruta = hf_hub_download("facefusion/models-3.0.0", archivo, local_dir=MODELOS / "descargas")
+        shutil.move(ruta, destino)
+
+
+def intercambio():
+    paso("Intercambio de caras (inswapper 128, ~0.5 GB)")
+    facefusion("inswapper_128.onnx")
+
+
+def mejora():
+    paso("Mejora de caras (GFPGAN 1.4, ~0.3 GB)")
+    facefusion("gfpgan_1.4.onnx")
+
+
 def pipeline():
     paso("Código del pipeline InstantID (diffusers community)")
     destino = RAIZ / "terceros" / "pipeline_instantid.py"
@@ -168,6 +185,8 @@ PASOS = {
     "faceid": faceid,
     "buffalo": buffalo,
     "filtro": filtro,
+    "intercambio": intercambio,
+    "mejora": mejora,
     "caras": caras,
     "vae": vae,
     "instantid": instantid,
@@ -177,6 +196,7 @@ PASOS = {
 
 GRUPOS = {
     "pi": ["voz", "yunet", "whisper"],
+    "disfraz": ["voz", "yunet", "whisper", "buffalo", "intercambio", "mejora"],
     "ligero": ["voz", "yunet", "whisper", "sd15", "vae15", "clip", "faceid", "buffalo", "filtro"],
     "calidad": ["voz", "yunet", "whisper", "caras", "vae", "instantid", "base", "pipeline", "filtro"],
 }
@@ -185,7 +205,7 @@ GRUPOS = {
 if __name__ == "__main__":
     MODELOS.mkdir(exist_ok=True)
     elegidos = []
-    for nombre in sys.argv[1:] or ["ligero"]:
+    for nombre in sys.argv[1:] or ["disfraz"]:
         for paso_ in GRUPOS.get(nombre, [nombre]):
             if paso_ not in elegidos:
                 elegidos.append(paso_)
