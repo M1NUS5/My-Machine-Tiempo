@@ -25,11 +25,13 @@ ROJO = (255, 110, 90)
 
 SALUDO = "¡Hola! Soy la máquina del tiempo. ¿Qué quieres ser de grande?"
 REPETIR = "No te entendí bien. ¿Me lo repites? ¿Qué quieres ser de grande?"
-NO_ENTENDI = "Lo siento, no te entendí. Presiona el botón para intentarlo otra vez."
+OTRA_VEZ = "Inténtalo otra vez en un momento." if config.INICIO_CON_CARA else "Presiona el botón para intentarlo otra vez."
+INVITACION = "Párate frente al espejo para viajar al futuro" if config.INICIO_CON_CARA else "Presiona el botón para viajar al futuro"
+NO_ENTENDI = f"Lo siento, no te entendí. {OTRA_VEZ}"
 NO_TE_VEO = "No te veo bien. Párate frente al espejo y mira al centro."
 VIAJE = "¡Agárrate fuerte! Vamos a viajar al futuro."
-SIN_CARA = "No pude ver bien tu cara. Presiona el botón para intentarlo otra vez."
-TRABADA = "Uy, la máquina se trabó. Presiona el botón para intentarlo otra vez."
+SIN_CARA = f"No pude ver bien tu cara. {OTRA_VEZ}"
+TRABADA = f"Uy, la máquina se trabó. {OTRA_VEZ}"
 GENERO = "Una pregunta más: ¿eres niño o niña?"
 CUENTA = [(3, "tres"), (2, "dos"), (1, "uno")]
 
@@ -128,6 +130,10 @@ class Maquina:
         self.listo = False
         self.ocupada = False
         self.eleccion = None
+        self.armada = True
+        self.vista = None
+        self.ultima_cara = None
+        self.ultima_revision = 0.0
         threading.Thread(target=self._preparar, daemon=True).start()
 
     def _preparar(self):
@@ -155,7 +161,7 @@ class Maquina:
 
     def esperar(self):
         self.boton.luz("encendido")
-        self.estado.cambiar("espera", "Máquina del tiempo", "Presiona el botón para viajar al futuro", imagen=None)
+        self.estado.cambiar("espera", "Máquina del tiempo", INVITACION, imagen=None)
 
     def boton_presionado(self, eleccion=None):
         if not self.listo:
@@ -167,14 +173,38 @@ class Maquina:
         if self.estado.fase == "resultado" and eleccion is None:
             self.esperar()
             return
+        self.iniciar(eleccion)
+
+    def iniciar(self, eleccion=None):
         self.eleccion = eleccion
         self.ocupada = True
         threading.Thread(target=self._sesion, daemon=True).start()
 
     def revisar(self):
         e = self.estado
-        if e.fase == "resultado" and not self.ocupada and time.monotonic() - e.inicio > config.TIEMPO_RESULTADO:
+        ahora = time.monotonic()
+        if e.fase == "resultado" and not self.ocupada and ahora - e.inicio > config.TIEMPO_RESULTADO:
             self.esperar()
+        if config.INICIO_CON_CARA:
+            self._vigilar(ahora)
+
+    def _vigilar(self, ahora):
+        e = self.estado
+        if not self.listo or self.ocupada or e.fase not in ("espera", "resultado") or ahora - self.ultima_revision < 0.25:
+            return
+        self.ultima_revision = ahora
+        cuadro = self.camara.actual()
+        if cuadro is not None and any(min(caja[2], caja[3]) >= config.CARA_INICIO for caja, _ in self.camara.caras(cuadro)):
+            if self.ultima_cara is None or ahora - self.ultima_cara > 0.6:
+                self.vista = ahora
+            self.ultima_cara = ahora
+        presente = self.ultima_cara is not None and ahora - self.ultima_cara <= 0.6
+        if not self.armada:
+            fuera = self.ultima_cara is None or ahora - self.ultima_cara >= config.SIN_CARA_PARA_REARMAR
+            cansada = e.fase == "espera" and ahora - e.inicio >= config.REPETIR_DESPUES
+            self.armada = fuera or cansada
+        if self.armada and presente and ahora - self.vista >= config.SEGUNDOS_CARA:
+            self.iniciar()
 
     def _sesion(self):
         try:
@@ -185,6 +215,8 @@ class Maquina:
             self.voz.decir(TRABADA)
         finally:
             self.eleccion = None
+            self.armada = False
+            self.ultima_cara = self.vista = time.monotonic()
             self.ocupada = False
             if self.estado.fase != "resultado":
                 self.esperar()
@@ -263,7 +295,7 @@ class Maquina:
             v.decir(SALUDO)
             profesion, genero = self._escuchar()
         if profesion is None:
-            e.cambiar("error", "No te entendí", "Presiona el botón para intentarlo otra vez")
+            e.cambiar("error", "No te entendí", OTRA_VEZ.rstrip("."))
             v.decir(NO_ENTENDI)
             return
         if genero is None:
@@ -273,7 +305,7 @@ class Maquina:
         v.decir(f"¡{nombre}! Muy bien. Mírate en el espejo y sonríe.")
         foto = self._tomar_foto()
         if foto is None:
-            e.cambiar("error", "No te veo", "Presiona el botón para intentarlo otra vez")
+            e.cambiar("error", "No te veo", OTRA_VEZ.rstrip("."))
             return
         e.cambiar("viajando", "Viajando al futuro...", nombre, progreso=0.0)
         self.boton.luz("parpadeo")
@@ -282,11 +314,11 @@ class Maquina:
         try:
             imagen, genero = self.generador.generar(foto, profesion, genero, lambda p: setattr(e, "progreso", p))
         except SinCara:
-            e.cambiar("error", "No vi tu cara", "Presiona el botón para intentarlo otra vez")
+            e.cambiar("error", "No vi tu cara", OTRA_VEZ.rstrip("."))
             v.decir(SIN_CARA)
             return
         except Bloqueada:
-            e.cambiar("error", "¡Uy!", "Presiona el botón para intentarlo otra vez")
+            e.cambiar("error", "¡Uy!", OTRA_VEZ.rstrip("."))
             v.decir(TRABADA)
             return
         print(f"⏱️  Imagen en {time.monotonic() - inicio:.1f} s")

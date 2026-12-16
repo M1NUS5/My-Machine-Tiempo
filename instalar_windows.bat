@@ -63,6 +63,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "%CD%\accesos.ps1"
 if errorlevel 1 goto error
 powercfg /change monitor-timeout-ac 0
 powercfg /change standby-timeout-ac 0
+powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS PBUTTONACTION 3
+powercfg /setdcvalueindex SCHEME_CURRENT SUB_BUTTONS PBUTTONACTION 3
+powercfg /setactive SCHEME_CURRENT
 
 echo.
 echo ============================================================
@@ -70,6 +73,7 @@ echo  Listo.
 echo  - En el escritorio hay un acceso "Maquina del tiempo".
 echo  - Al encender la laptop se abre sola despues de unos segundos.
 echo  - Conectada a la corriente, la pantalla ya no se apaga sola.
+echo  - El boton de encendido apaga la laptop.
 echo  - Para cerrarla: Ctrl + Q.
 echo  - Para que ya no se abra sola: quitar_inicio_automatico.bat
 echo ============================================================

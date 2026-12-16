@@ -78,9 +78,19 @@ La laptop es el espejo: al encenderla, la máquina del tiempo se abre sola en pa
    - crea el acceso **Maquina del tiempo** en el escritorio;
    - hace que se abra sola al encender la laptop, unos 20 segundos después de entrar a Windows;
    - conectada a la corriente, la pantalla ya no se apaga ni se suspende.
+   - el botón de encendido apaga la laptop (en lugar de suspenderla).
 4. Reinicia la laptop para comprobar que se abre sola.
 
 Ya instalada no necesita internet.
+
+### En la exposición (sin tocar la laptop)
+
+1. **Encender:** botón de encendido de la laptop. La máquina se abre sola.
+2. **Usar:** el niño se para frente al espejo. Cuando su cara se ve de cerca por 1.5 segundos, la máquina lo saluda y empieza. Todo lo demás es por voz.
+3. Cuando termina, no vuelve a empezar con el mismo niño hasta que se quite del espejo (o después de 15 segundos si se queda parado). Si llega otro niño, empieza con él.
+4. **Apagar:** botón de encendido de la laptop.
+
+La gente que pasa lejos no la activa. Si se activa desde muy lejos o le cuesta activarse, ajusta `CARA_INICIO` en `config.py` (tamaño mínimo de la cara en pixeles: más alto = hay que acercarse más). La barra espaciadora y las teclas 1 a 5 siguen funcionando por si acaso.
 
 | Qué | Cómo |
 |---|---|
