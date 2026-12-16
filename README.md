@@ -66,27 +66,35 @@ pip install -r requirements.txt
 python descargar_modelos.py ligero
 ```
 
-## Instalar en Windows
+## Instalar en la laptop (Windows)
 
-1. Instala [Python 3.12](https://www.python.org/downloads/) y marca la casilla **Add python.exe to PATH**.
-2. Clona el repositorio en una carpeta corta, **sin acentos ni espacios**, por ejemplo `C:\MaquinaTiempo`. Con acentos (como `Estadías`) algunas librerías no abren los modelos.
+La laptop es el espejo: al encenderla, la máquina del tiempo se abre sola en pantalla completa.
 
-   ```bat
-   git clone https://github.com/M1NUS5/My-Machine-Tiempo.git C:\MaquinaTiempo
-   ```
+1. Descarga esta rama: [My-Machine-Tiempo-modo-disfraz.zip](https://github.com/M1NUS5/My-Machine-Tiempo/archive/refs/heads/modo-disfraz.zip) (o `git clone -b modo-disfraz https://github.com/M1NUS5/My-Machine-Tiempo.git C:\MaquinaTiempo`).
+2. Descomprímela en una carpeta corta, **sin acentos ni espacios**: `C:\MaquinaTiempo` (que `app.py` quede directo en esa carpeta).
+3. Doble clic en **`instalar_windows.bat`**, con internet. Tarda varios minutos y hace todo solo:
+   - si la laptop no tiene Python 3.12, lo descarga y lo instala dentro de la carpeta;
+   - instala las librerías y descarga los modelos (unos 1.5 GB);
+   - crea el acceso **Maquina del tiempo** en el escritorio;
+   - hace que se abra sola al encender la laptop, unos 20 segundos después de entrar a Windows;
+   - conectada a la corriente, la pantalla ya no se apaga ni se suspende.
+4. Reinicia la laptop para comprobar que se abre sola.
 
-3. Doble clic en `instalar_windows.bat`. En esta rama instala solo lo del modo disfraz (sin PyTorch) y descarga unos 1.5 GB de modelos.
-4. Para usarlo:
+Ya instalada no necesita internet.
 
-   ```bat
-   cd C:\MaquinaTiempo
-   .venv\Scripts\activate
-   python app.py
-   ```
+| Qué | Cómo |
+|---|---|
+| Cerrar la máquina | **Ctrl + Q** (Esc no la cierra en pantalla completa, para que un niño no la cierre por accidente) |
+| Abrirla otra vez | Acceso **Maquina del tiempo** del escritorio |
+| Que ya no se abra sola | `quitar_inicio_automatico.bat` |
+| Ver errores | `registro.txt` en la carpeta del proyecto |
 
-Si algo falla, copia todo el texto de la ventana y compártelo con el equipo.
-
-Para el espejo, pon `PANTALLA_COMPLETA = True` en `config.py`.
+- Si el programa se cae, se vuelve a abrir solo (hasta 5 veces).
+- Si Windows pide contraseña al encender, la máquina no se abre hasta que alguien entre. Para la exposición conviene quitar la contraseña o activar el inicio de sesión automático.
+- Si conectan una cámara USB y no la usa, cambia `CAMARA = 0` por `CAMARA = 1` en `config.py`.
+- Si montan la laptop de lado, pon la pantalla en **Vertical** en Configuración → Pantalla → Orientación; la máquina se acomoda sola.
+- Si Windows dice «Windows protegió su PC» al abrir el instalador: **Más información → Ejecutar de todas formas**.
+- Si algo falla al instalar, copia todo el texto de la ventana y compártelo con el equipo.
 
 ## Usar
 
@@ -94,7 +102,7 @@ Para el espejo, pon `PANTALLA_COMPLETA = True` en `config.py`.
 python app.py
 ```
 
-- **Barra espaciadora** = botón. **Esc** = salir.
+- **Barra espaciadora** o **Enter** = botón. **Esc** = salir (en pantalla completa: **Ctrl + Q**).
 - La primera vez macOS pide permiso de cámara y micrófono para la terminal.
 - En Windows, si no ve la cámara o el micrófono: Configuración → Privacidad y seguridad → Cámara / Micrófono → activar **Permitir que las aplicaciones de escritorio accedan**. Cierra Zoom, Teams o cualquier programa que esté usando la cámara.
 

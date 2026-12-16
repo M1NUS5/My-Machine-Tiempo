@@ -1,5 +1,7 @@
 import math
 import random
+import socket
+import sys
 import threading
 import time
 import traceback
@@ -49,6 +51,34 @@ MICROFONO = {
         "→ «Permitir que las apps de escritorio accedan al micrófono», y que sea el micrófono predeterminado."
     ),
 }
+
+
+def preparar_registro():
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    archivo = open(config.RAIZ / "registro.txt", "a", encoding="utf-8", buffering=1)
+    archivo.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n")
+    sys.stdout = sys.stderr = archivo
+
+
+def unica():
+    candado = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        candado.bind(("127.0.0.1", config.PUERTO + 1))
+    except OSError:
+        candado.close()
+        return None
+    return candado
+
+
+def salir(evento):
+    if evento.type == pygame.QUIT:
+        return True
+    if evento.type != pygame.KEYDOWN:
+        return False
+    if evento.key == pygame.K_q and evento.mod & pygame.KMOD_CTRL:
+        return True
+    return evento.key == pygame.K_ESCAPE and not config.PANTALLA_COMPLETA
 
 
 def tamano_ventana():
@@ -458,6 +488,11 @@ class Pantalla:
 
 
 def main():
+    preparar_registro()
+    candado = unica()
+    if candado is None:
+        print("La máquina del tiempo ya está abierta")
+        return
     estado = Estado()
     boton = Boton()
     pantalla = Pantalla()
@@ -466,7 +501,7 @@ def main():
     reloj = pygame.time.Clock()
     while True:
         for evento in pygame.event.get():
-            if evento.type == pygame.QUIT or (evento.type == pygame.KEYDOWN and evento.key == pygame.K_ESCAPE):
+            if salir(evento):
                 camara.cerrar()
                 pygame.quit()
                 return

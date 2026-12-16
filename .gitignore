@@ -10,3 +10,6 @@ plantillas/candidatas/
 *.wav
 .DS_Store
 *.zip
+python/
+registro.txt
+python-instalador.exe

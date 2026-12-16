@@ -13,7 +13,7 @@ def _es_raspberry():
 SISTEMA = platform.system()
 ES_PI = _es_raspberry()
 
-PANTALLA_COMPLETA = ES_PI
+PANTALLA_COMPLETA = ES_PI or SISTEMA == "Windows"
 VENTANA = None
 MOSTRAR_CAMARA = not ES_PI
 
